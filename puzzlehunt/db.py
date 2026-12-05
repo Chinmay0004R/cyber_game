@@ -108,8 +108,15 @@ class TursoConnection:
 
 def get_db():
     """Return a database connection (Turso when configured, otherwise local SQLite)."""
-    if TURSO_DATABASE_URL:
-        return TursoConnection(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+    turso_url = os.environ.get("TURSO_DATABASE_URL", "").strip()
+    turso_token = os.environ.get("TURSO_AUTH_TOKEN", "").strip() or None
+    if turso_url:
+        return TursoConnection(turso_url, auth_token=turso_token)
+    if os.environ.get("VERCEL"):
+        raise RuntimeError(
+            "TURSO_DATABASE_URL is not set in Vercel Environment Variables. "
+            "Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in Vercel Project Settings and redeploy."
+        )
     db = sqlite3.connect(DB_PATH, isolation_level=None, timeout=10)
     db.row_factory = sqlite3.Row
     return db
