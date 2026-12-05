@@ -38,6 +38,15 @@ def seed():
     print(f"Seeded {len(loaded)} levels into puzzlehunt.db")
 
 
+def seed_if_empty():
+    """Seed levels only if the levels table is currently empty."""
+    db = get_db()
+    count = db.execute("SELECT COUNT(*) FROM levels").fetchone()[0]
+    db.close()
+    if count == 0:
+        seed()
+
+
 if __name__ == "__main__":
     seed()
 

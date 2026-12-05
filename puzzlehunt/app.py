@@ -6,10 +6,12 @@ from openpyxl import Workbook
 
 import config
 from db import get_db, init_db
+from seed_levels import seed_if_empty
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 init_db()
+seed_if_empty()
 
 
 def now() -> float:
