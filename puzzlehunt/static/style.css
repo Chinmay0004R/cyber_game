@@ -798,18 +798,193 @@ tr.top-rank td:first-child {
 .dev-credit {
   margin-top: 2.5rem;
   padding: 1rem 0 0.5rem;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
   font-size: 0.85rem;
   color: var(--muted, #94a3b8);
 }
 
-.dev-credit a {
+.dev-credit > a:not(.admin-link-btn) {
   color: var(--accent, #38bdf8);
   text-decoration: none;
   font-weight: 600;
 }
 
-.dev-credit a:hover {
+.dev-credit > a:not(.admin-link-btn):hover {
   text-decoration: underline;
+}
+
+.admin-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.6);
+  color: var(--muted, #94a3b8);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.admin-link-btn svg {
+  color: #fbbf24;
+  transform-origin: center bottom;
+  animation: crown-float 2.6s ease-in-out infinite;
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.admin-link-btn:hover {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.08);
+  text-decoration: none;
+}
+
+.admin-link-btn:hover svg {
+  animation: crown-bounce 0.6s ease-in-out;
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.75));
+}
+
+@keyframes crown-float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+}
+
+@keyframes crown-bounce {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  30% {
+    transform: scale(1.22) rotate(-12deg) translateY(-2px);
+  }
+  65% {
+    transform: scale(1.15) rotate(8deg) translateY(-1px);
+  }
+  100% {
+    transform: scale(1.08) rotate(0deg);
+  }
+}
+
+/* Admin click portal overlay */
+.admin-portal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.92), rgba(2, 6, 23, 0.98));
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.admin-portal-overlay.active {
+  opacity: 1;
+}
+
+.admin-portal-card {
+  text-align: center;
+  padding: 2rem 2.5rem;
+  border-radius: 16px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  box-shadow: 0 0 40px rgba(251, 191, 36, 0.16), 0 0 80px rgba(56, 189, 248, 0.12);
+  transform: scale(0.92);
+  animation: portal-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.admin-portal-crown {
+  color: #fbbf24;
+  margin-bottom: 0.75rem;
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.75));
+  animation: crown-bounce 0.65s ease-in-out infinite;
+}
+
+.admin-portal-text {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #e2e8f0;
+  margin-bottom: 0.9rem;
+}
+
+.admin-portal-bar {
+  width: 210px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+
+.admin-portal-bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fbbf24, #38bdf8);
+  animation: portal-load 0.42s ease-out forwards;
+}
+
+@keyframes portal-pop {
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes portal-load {
+  to {
+    width: 100%;
+  }
+}
+
+/* Admin panel entrance animation */
+.admin-panel {
+  animation: admin-reveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.admin-panel .card {
+  animation: admin-card-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.admin-panel .card:nth-of-type(2) {
+  animation-delay: 0.08s;
+}
+
+.admin-panel .card:nth-of-type(3) {
+  animation-delay: 0.16s;
+}
+
+@keyframes admin-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes admin-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 

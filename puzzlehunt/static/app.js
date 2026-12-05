@@ -346,3 +346,31 @@ function escapeHtml(str) {
     .replaceAll("'", "&#39;");
 }
 
+document.querySelectorAll(".admin-link-btn").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const targetUrl = btn.getAttribute("href") || "/admin";
+
+    const overlay = document.createElement("div");
+    overlay.className = "admin-portal-overlay";
+    overlay.innerHTML = `
+      <div class="admin-portal-card">
+        <div class="admin-portal-crown" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2H5v-2z"/>
+          </svg>
+        </div>
+        <div class="admin-portal-text">ACCESSING COMMAND CENTER...</div>
+        <div class="admin-portal-bar"><span></span></div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add("active"));
+
+    setTimeout(() => {
+      window.location.href = targetUrl;
+    }, 450);
+  });
+});
+
