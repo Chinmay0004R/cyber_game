@@ -15,9 +15,10 @@ def seed():
     loaded = load_levels()
     for lvl in loaded:
         db.execute(
-            """INSERT INTO levels (id, title, clue_text, answer_hash, hint_text, template, asset)
-               VALUES (?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO levels (id, track_id, title, clue_text, answer_hash, hint_text, template, asset)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
+                   track_id=excluded.track_id,
                    title=excluded.title,
                    clue_text=excluded.clue_text,
                    answer_hash=excluded.answer_hash,
@@ -26,6 +27,7 @@ def seed():
                    asset=excluded.asset""",
             (
                 lvl["id"],
+                lvl.get("track_id", 1),
                 lvl["title"],
                 lvl["clue_text"],
                 hash_answer(lvl["answer"]),
@@ -39,12 +41,31 @@ def seed():
 
 
 def seed_if_empty():
-    """Seed levels only if the levels table is currently empty."""
+    """Seed empty databases and add newly introduced levels without overwriting existing clues."""
     db = get_db()
     count = db.execute("SELECT COUNT(*) FROM levels").fetchone()[0]
-    db.close()
     if count == 0:
+        db.close()
         seed()
+        return
+
+    for lvl in load_levels():
+        db.execute(
+            """INSERT OR IGNORE INTO levels
+               (id, track_id, title, clue_text, answer_hash, hint_text, template, asset)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                lvl["id"],
+                lvl.get("track_id", 1),
+                lvl["title"],
+                lvl["clue_text"],
+                hash_answer(lvl["answer"]),
+                lvl["hint"],
+                lvl.get("template", "level.html"),
+                lvl.get("asset"),
+            ),
+        )
+    db.close()
 
 
 if __name__ == "__main__":

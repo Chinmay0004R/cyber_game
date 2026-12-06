@@ -128,6 +128,11 @@ def init_db():
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
         db.executescript(f.read())
     columns = {row["name"] for row in db.execute("PRAGMA table_info(game_state)").fetchall()}
+    level_columns = {row["name"] for row in db.execute("PRAGMA table_info(levels)").fetchall()}
+    if "track_id" not in level_columns:
+        db.execute("ALTER TABLE levels ADD COLUMN track_id INTEGER NOT NULL DEFAULT 1")
+    if "selected_track" not in columns:
+        db.execute("ALTER TABLE game_state ADD COLUMN selected_track INTEGER NOT NULL DEFAULT 1")
     if "hints_enabled" not in columns:
         db.execute("ALTER TABLE game_state ADD COLUMN hints_enabled INTEGER NOT NULL DEFAULT 1")
     if "submissions_enabled" not in columns:

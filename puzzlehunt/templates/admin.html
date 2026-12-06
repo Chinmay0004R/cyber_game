@@ -38,8 +38,16 @@
             <span id="admin-status-badge" class="badge">LOBBY</span>
           </div>
 
+          <label for="start-track">Level for this game</label>
+          <select id="start-track" {% if not tracks %}disabled{% endif %}>
+            {% for track in tracks %}
+              <option value="{{ track.id }}" {% if track.id == selected_track %}selected{% endif %}>
+                {{ track.name }} ({{ track.question_count }} questions{% if not track.hints_available %}, no hints{% endif %})
+              </option>
+            {% endfor %}
+          </select>
           <div class="row-actions">
-            <button id="btn-start" type="button">Start Game</button>
+            <button id="btn-start" type="button" {% if not tracks %}disabled{% endif %}>Start Game</button>
             <button id="btn-finish" type="button" class="secondary" style="margin-top:0;">Finish Game</button>
             <button id="btn-reset" type="button" class="danger">Reset All</button>
           </div>

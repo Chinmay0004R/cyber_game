@@ -1,8 +1,8 @@
 LEVEL = {
     "id": 4,
-    "title": "Binary Pulse",
-    "clue_text": "Decode the 8-bit ASCII binary stream:\n\n01010000 01010010 01001111 01011000 01011001",
-    "answer": "proxy",
-    "hint": "Each 8-bit group represents one uppercase ASCII letter.",
+    "title": "The Missing Binary",
+    "clue_text": "Find the missing binary number:\n\n0001, 0010, 0011, 0100, ?, 0110\n\nWhat is missing?",
+    "answer": "0101",
+    "hint": "Convert the binary numbers into decimal numbers."
 }
 

@@ -1,9 +1,8 @@
 LEVEL = {
     "id": 5,
-    "title": "Morse Intercept",
-    "clue_text": "An intercepted radio burst was plotted below. Decode the Morse code (one letter per row).",
-    "answer": "cipher",
-    "hint": "Short blocks are dots (.), long blocks are dashes (-). Read top to bottom.",
-    "asset": "levels/signal_05.png",
+    "title": "Secret Communication",
+    "clue_text": "A hacker sends this encrypted message:\n\nFRGH\n\nEach letter is shifted 3 positions forward.\nDecode the original word.",
+    "answer": "code",
+    "hint": "Move each letter 3 positions backward."
 }
 

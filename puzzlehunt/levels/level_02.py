@@ -1,7 +1,7 @@
 LEVEL = {
     "id": 2,
-    "title": "Caesar's Shift",
-    "clue_text": "Intercepted Caesar Cipher (shift +3):\n\nWkh nhb lv vlpsob VKLIW",
-    "answer": "shift",
-    "hint": "Shift each letter 3 places backward in the alphabet (D -> A, E -> B...).",
+    "title": "Network Detective",
+    "clue_text": "I connect multiple devices and allow them to communicate with each other.\n\nWhat am I?",
+    "answer": "network",
+    "hint": "Computers, phones and printers can all be connected through me."
 }

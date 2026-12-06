@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS players (
 
 CREATE TABLE IF NOT EXISTS levels (
     id INTEGER PRIMARY KEY,
+    track_id INTEGER NOT NULL DEFAULT 1,
     title TEXT,
     clue_text TEXT,
     answer_hash TEXT NOT NULL,          -- never the plain answer
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS game_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     status TEXT NOT NULL DEFAULT 'lobby',   -- lobby | running | finished
     started_at REAL,
+    selected_track INTEGER NOT NULL DEFAULT 1,
     hints_enabled INTEGER NOT NULL DEFAULT 1,
     submissions_enabled INTEGER NOT NULL DEFAULT 1
 );

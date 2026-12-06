@@ -1,8 +1,8 @@
 LEVEL = {
     "id": 3,
-    "title": "Hexadecimal Signal",
-    "clue_text": "A raw packet payload was captured in hexadecimal:\n\n4e 45 54 57 4f 52 4b",
-    "answer": "network",
-    "hint": "Convert each two-digit hex byte to its ASCII character.",
+    "title": "Virus Alert",
+    "clue_text": "I am a harmful program that can infect a computer and damage files.\n\nWhat am I?",
+    "answer": "computer virus",
+    "hint": "I have the same name as a biological infection."
 }
 

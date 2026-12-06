@@ -1,9 +1,7 @@
 LEVEL = {
     "id": 6,
-    "title": "Hidden in the Source",
-    "clue_text": "Not everything on a webpage is visible on the screen. Look beneath the surface.",
-    "answer": "phantom",
-    "hint": "View the page source or open DevTools (Inspect Element) and look for an HTML comment.",
-    "template": "level_06.html",
+    "title": "Firewall Logic",
+    "clue_text": "A firewall allows access only when BOTH conditions are true:\n\nCondition A: User is authenticated = TRUE\nCondition B: User has permission = FALSE\n\nWill access be allowed?",
+    "answer": "no",
+    "hint": "Both conditions must be TRUE."
 }
-

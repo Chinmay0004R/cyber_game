@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Level {{ level.id }} — CYBER-HUNT</title>
+  <title>{{ track_name }} — CYBER-HUNT</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
@@ -18,14 +18,14 @@
 
     <main>
     <section class="progress-panel" aria-label="Puzzle progress">
-      <div class="progress-copy"><span>YOUR PROGRESS</span><strong>Level {{ level.id }} <span class="muted">of {{ total_levels }}</span></strong></div>
-      <div class="progress-track" role="progressbar" aria-valuenow="{{ level.id }}" aria-valuemin="1" aria-valuemax="{{ total_levels }}" aria-label="Level {{ level.id }} of {{ total_levels }}">
-        <span style="width: {{ (level.id / total_levels * 100)|round }}%"></span>
+      <div class="progress-copy"><span>{{ track_name|upper }}</span><strong>Question {{ question_number }} <span class="muted">of {{ total_levels }}</span></strong></div>
+      <div class="progress-track" role="progressbar" aria-valuenow="{{ question_number }}" aria-valuemin="1" aria-valuemax="{{ total_levels }}" aria-label="Question {{ question_number }} of {{ total_levels }}">
+        <span style="width: {{ (question_number / total_levels * 100)|round }}%"></span>
       </div>
     </section>
 
     <div class="card puzzle-card">
-      <div class="eyebrow"><span class="pulse-dot"></span> PUZZLE {{ "%02d"|format(level.id) }}</div>
+      <div class="eyebrow"><span class="pulse-dot"></span> QUESTION {{ "%02d"|format(question_number) }}</div>
       <h1>{{ level.title }}</h1>
       <p class="muted puzzle-instructions">Take your time, look for patterns, and enter your best answer below.</p>
       <div class="clue-box">{{ level.clue_text }}</div>
@@ -44,8 +44,10 @@
       </form>
 
       <p id="submission-paused" class="field-help" {% if submissions_enabled %}hidden{% endif %}>Answer submissions are paused by the host.</p>
-      <button id="hint-btn" type="button" class="secondary" {% if not hints_enabled %}disabled{% endif %}>💡 Get a hint</button>
-      <p id="hint-paused" class="field-help" {% if hints_enabled %}hidden{% endif %}>Hints are paused by the host.</p>
+      {% if hints_available %}
+        <button id="hint-btn" type="button" class="secondary" {% if not hints_enabled %}disabled{% endif %}>💡 Get a hint</button>
+        <p id="hint-paused" class="field-help" {% if hints_enabled %}hidden{% endif %}>Hints are paused by the host.</p>
+      {% endif %}
 
       <div id="submit-feedback" class="feedback" role="status" aria-live="polite"></div>
       <div id="hint-box" class="feedback {% if hint_text %}show hint{% endif %}">

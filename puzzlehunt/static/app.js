@@ -25,6 +25,30 @@ async function postJSON(url, body = {}) {
   return { ok: res.ok, status: res.status, data };
 }
 
+const bossIntro = document.getElementById("boss-intro");
+if (bossIntro) {
+  const countdown = document.getElementById("boss-countdown");
+  const progress = document.getElementById("boss-progress-fill");
+  const progressBar = bossIntro.querySelector(".boss-progress");
+  const duration = Number(bossIntro.dataset.remainingMs);
+  const startedAt = Date.now();
+
+  function updateBossCountdown() {
+    const remaining = Math.max(0, duration - (Date.now() - startedAt));
+    const elapsed = duration ? 1 - remaining / duration : 1;
+    countdown.textContent = String(Math.ceil(remaining / 1000)).padStart(2, "0");
+    progress.style.width = `${elapsed * 100}%`;
+    progressBar.setAttribute("aria-valuenow", String(Math.round(elapsed * 100)));
+    if (remaining <= 0) {
+      window.location.replace("/level");
+      return;
+    }
+    window.setTimeout(updateBossCountdown, 100);
+  }
+
+  updateBossCountdown();
+}
+
 // Join page
 const joinForm = document.getElementById("join-form");
 if (joinForm) {
@@ -107,9 +131,9 @@ if (submitForm) {
       const data = await res.json();
       answerInput.disabled = !data.submissions_enabled;
       submitButton.disabled = submissionPending || !data.submissions_enabled;
-      hintBtn.disabled = hintPending || !data.hints_enabled;
+      if (hintBtn) hintBtn.disabled = hintPending || !data.hints_enabled;
       submissionPausedEl.hidden = data.submissions_enabled;
-      hintPausedEl.hidden = data.hints_enabled;
+      if (hintPausedEl) hintPausedEl.hidden = data.hints_enabled;
     } catch (_) {}
   }
   refreshPlayerControls();
@@ -191,7 +215,7 @@ if (lbBody) {
       } else {
         lbBody.innerHTML = data.players
           .map((p) => {
-            const prog = p.finished ? "FINISHED" : `Level ${p.current_level} / ${data.total_levels}`;
+            const prog = p.finished ? "FINISHED" : `Level ${data.selected_track} — Question ${p.current_level} / ${data.total_levels}`;
             return `<tr class="${p.rank <= 3 ? "top-rank" : ""}">
               <td>#${p.rank}</td>
               <td>${escapeHtml(p.name)}</td>
@@ -236,6 +260,7 @@ if (adminDashboard) {
   const countEl = document.getElementById("admin-player-count");
   const tbody = document.getElementById("admin-players-body");
   const fb = document.getElementById("admin-feedback");
+  const startTrack = document.getElementById("start-track");
 
   async function refreshAdmin() {
     try {
@@ -248,6 +273,7 @@ if (adminDashboard) {
       statusEl.textContent = data.status.toUpperCase();
       statusEl.className = `badge ${data.status}`;
       countEl.textContent = `${data.players.length} / ${data.max_players} players (min ${data.min_players} to start)`;
+      startTrack.disabled = data.status !== "lobby";
       document.getElementById("btn-toggle-hints").textContent = data.hints_enabled ? "Pause hints" : "Resume hints";
       document.getElementById("btn-toggle-submissions").textContent = data.submissions_enabled ? "Pause submissions" : "Resume submissions";
 
@@ -256,7 +282,7 @@ if (adminDashboard) {
       } else {
         tbody.innerHTML = data.players
           .map((p) => {
-            const prog = p.finished ? "FINISHED" : `L${p.current_level}/${data.total_levels}`;
+            const prog = p.finished ? "FINISHED" : `L${data.selected_track} — Q${p.current_level}/${data.total_levels}`;
             return `<tr>
               <td>${escapeHtml(p.name)}</td>
               <td>${prog}</td>
@@ -280,7 +306,7 @@ if (adminDashboard) {
   };
 
   document.getElementById("btn-start").addEventListener("click", async () => {
-    const res = await postJSON("/admin/start");
+    const res = await postJSON("/admin/start", { track_id: Number(startTrack.value) });
     if (res.ok) {
       showFeedback(fb, "Game started!", "success");
       refreshAdmin();

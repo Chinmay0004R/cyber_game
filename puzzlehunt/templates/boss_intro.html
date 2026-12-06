@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070b15" />
+  <title>Boss Level — CYBER-HUNT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body class="boss-intro-page">
+  <main class="boss-intro-shell">
+    <section id="boss-intro" class="boss-intro-card" data-remaining-ms="{{ start_delay_ms }}" aria-labelledby="boss-title">
+      <div class="boss-intro-topline">
+        <span><i class="boss-live-dot"></i> CYBER-HUNT // LEVEL 03</span>
+        <span class="boss-intro-class">FINAL PROTOCOL</span>
+      </div>
+
+      <div class="boss-reactor" aria-hidden="true">
+        <div class="boss-reactor-orbit boss-reactor-orbit-one"></div>
+        <div class="boss-reactor-orbit boss-reactor-orbit-two"></div>
+        <div class="boss-reactor-core"><span>03</span></div>
+      </div>
+
+      <p class="boss-intro-kicker">THE FINAL CHALLENGE IS ACTIVATING</p>
+      <h1 id="boss-title" class="boss-intro-title">BOSS LEVEL</h1>
+      <p class="boss-intro-copy">Three questions. No hints. Show the system what you can do.</p>
+
+      <div class="boss-countdown">
+        <span>ALL PLAYERS DEPLOY IN</span>
+        <strong id="boss-countdown" aria-live="polite">10</strong>
+        <span>SECONDS</span>
+      </div>
+
+      <div class="boss-progress" role="progressbar" aria-label="Boss level start countdown" aria-valuemin="0" aria-valuemax="100">
+        <span id="boss-progress-fill"></span>
+      </div>
+      <p class="boss-intro-footer">SYNCING ALL PLAYERS <span>•</span> GET READY</p>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
