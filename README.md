@@ -53,9 +53,9 @@ The `game_state` table (single row, `id = 1`) controls what players can do:
 ### Player Flow
 1. **Join (`/`)**: A player enters a unique handle (up to 30 characters). `POST /api/join` uses a `BEGIN IMMEDIATE` SQLite transaction to enforce the `MAX_PLAYERS` (15) cap and uniqueness, then stores `pid` in a signed Flask session cookie.
 2. **Lobby (`/lobby`)**: Polls `GET /api/lobby` every 2.5 seconds to show the current player count (`n / 15`) and joined names. If the host kicks a player, they are redirected back to `/`.
-3. **Start (`/admin`)**: The host chooses Level 1 (10 questions), Level 2 (5 questions), or Level 3 (3 questions, no hints), then clicks **Start Game**. The server requires at least `MIN_PLAYERS` (2) players and records `started_at`; Level 3 begins with a synchronized 10-second boss intro before questions unlock.
+3. **Start (`/admin`)**: The host chooses Level 1 (10 questions), Level 2 (5 questions), or Level 3 (3 questions, no hints). For Level 1, the host can choose whether to shuffle question order; shuffling is on by default and creates a separate randomized order for each player, with Puzzle 10 kept last. Levels 2 and 3 always use their original question order. The server requires at least `MIN_PLAYERS` (2) players; Level 3 begins with a synchronized 10-second boss intro before questions unlock.
 4. **Play (`/level`)**: Lobby clients automatically redirect to `/level`.
-   - The server always reads `current_level` from the player's database record (never from the client).
+   - The server always reads `current_level` from the player's database record (never from the client). The displayed question number is that player's progress; the puzzle number identifies the original puzzle.
    - **Rate Limiting**: `POST /api/submit` enforces a `RATE_LIMIT_SECONDS` (3s) cooldown per player, returning HTTP `429` (`"Slow down"`) if exceeded.
    - **Answer Verification**: Submitted answers are stripped, lowercased, and compared against `levels.answer_hash` using SHA-256. Every attempt is logged in `submissions`.
    - **Hints**: Clicking **Get a hint** calls `POST /api/hint`, revealing the level's hint and incrementing `hints_used` once per level. Admins can pause and resume hints independently.
@@ -129,6 +129,7 @@ The server binds to `0.0.0.0:5000` so devices on the same Wi-Fi/LAN can connect 
 
 ### Admin Controls
 - **Choose level and start**: Select one of the three question sets; Level 3 has 3 questions and does not provide hints.
+- **Player count**: The dashboard shows how many players have joined out of the 15-player limit. This is the registered roster count, not live online presence.
 - **Finish Game**: Transitions to `finished` and locks submissions.
 - **Pause / Resume hints and submissions**: Independently disables or re-enables hints and answer submissions. Settings persist until changed or the game is reset.
 - **Download results (.xlsx)**: Downloads ranked player standings, progress, elapsed time, hints used, and total attempts as an Excel workbook.

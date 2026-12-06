@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS submissions (
     is_correct INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS player_questions (
+    player_id INTEGER NOT NULL,
+    question_order INTEGER NOT NULL,
+    level_id INTEGER NOT NULL,
+    PRIMARY KEY (player_id, question_order),
+    UNIQUE (player_id, level_id)
+);
+
 CREATE TABLE IF NOT EXISTS game_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     status TEXT NOT NULL DEFAULT 'lobby',   -- lobby | running | finished

@@ -1,5 +1,6 @@
 import hashlib
 import io
+import random
 import time
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
 from openpyxl import Workbook
@@ -17,6 +18,9 @@ TRACK_NAMES = {
     1: "Level 1",
     2: "Level 2",
     3: "Level 3",
+}
+TRACK_FINAL_QUESTION_IDS = {
+    1: 10,
 }
 BOSS_INTRO_SECONDS = 10
 
@@ -69,6 +73,53 @@ def get_question_number(db, track_id: int, level_id: int) -> int:
         "SELECT COUNT(*) FROM levels WHERE track_id = ? AND id <= ?",
         (track_id, level_id),
     ).fetchone()[0]
+
+
+def backfill_running_question_orders():
+    db = get_db()
+    try:
+        state = get_state(db)
+        if state["status"] != "running":
+            return
+
+        track_id = state["selected_track"]
+        level_ids = [
+            row["id"]
+            for row in db.execute(
+                "SELECT id FROM levels WHERE track_id = ? ORDER BY id",
+                (track_id,),
+            ).fetchall()
+        ]
+        if not level_ids:
+            return
+
+        players = db.execute("SELECT id, current_level FROM players").fetchall()
+        for player in players:
+            if db.execute(
+                "SELECT 1 FROM player_questions WHERE player_id = ? LIMIT 1",
+                (player["id"],),
+            ).fetchone():
+                continue
+            current_index = (
+                level_ids.index(player["current_level"]) + 1
+                if player["current_level"] in level_ids
+                else 1
+            )
+            for question_order, level_id in enumerate(level_ids, start=1):
+                db.execute(
+                    """INSERT INTO player_questions (player_id, question_order, level_id)
+                       VALUES (?, ?, ?)""",
+                    (player["id"], question_order, level_id),
+                )
+            db.execute(
+                "UPDATE players SET current_level = ? WHERE id = ?",
+                (current_index, player["id"]),
+            )
+    finally:
+        db.close()
+
+
+backfill_running_question_orders()
 
 
 # ---------------------------------------------------------------------------
@@ -129,15 +180,23 @@ def level_page():
         )
 
     track_id = st["selected_track"]
+    assignment = db.execute(
+        """SELECT level_id FROM player_questions
+           WHERE player_id = ? AND question_order = ?""",
+        (p["id"], p["current_level"]),
+    ).fetchone()
+    if not assignment:
+        return redirect(url_for("leaderboard_page"))
     lvl = db.execute(
         "SELECT * FROM levels WHERE id = ? AND track_id = ?",
-        (p["current_level"], track_id),
+        (assignment["level_id"], track_id),
     ).fetchone()
     if not lvl:
         return redirect(url_for("leaderboard_page"))
 
     total_levels = get_total_levels(db, track_id)
-    question_number = get_question_number(db, track_id, lvl["id"])
+    question_number = p["current_level"]
+    source_question_number = get_question_number(db, track_id, lvl["id"])
     revealed_hints = session.get("hints", [])
     hint_text = lvl["hint_text"] if lvl["id"] in revealed_hints else None
     template_name = lvl["template"] or "level.html"
@@ -148,6 +207,7 @@ def level_page():
         level=lvl,
         track_name=TRACK_NAMES.get(track_id, f"Level {track_id}"),
         question_number=question_number,
+        source_question_number=source_question_number,
         total_levels=total_levels,
         hint_text=hint_text,
         hints_available=bool(lvl["hint_text"]),
@@ -231,8 +291,10 @@ def api_submit():
     data = request.get_json(silent=True) or {}
     answer = (data.get("answer") or "")[:100]
     lvl = db.execute(
-        "SELECT * FROM levels WHERE id = ? AND track_id = ?",
-        (p["current_level"], st["selected_track"]),
+        """SELECT l.* FROM player_questions pq
+           JOIN levels l ON l.id = pq.level_id
+           WHERE pq.player_id = ? AND pq.question_order = ? AND l.track_id = ?""",
+        (p["id"], p["current_level"], st["selected_track"]),
     ).fetchone()
     if not lvl:
         return jsonify(error="Level not found"), 404
@@ -253,11 +315,8 @@ def api_submit():
     if not ok:
         return jsonify(correct=False, message="Wrong, try again.")
 
-    next_level = db.execute(
-        "SELECT id FROM levels WHERE track_id = ? AND id > ? ORDER BY id LIMIT 1",
-        (st["selected_track"], lvl["id"]),
-    ).fetchone()
-    if not next_level:
+    total_levels = get_total_levels(db, st["selected_track"])
+    if p["current_level"] >= total_levels:
         db.execute(
             "UPDATE players SET finish_time = ?, level_reached_at = ? WHERE id = ?",
             (t, t, p["id"]),
@@ -265,8 +324,8 @@ def api_submit():
         return jsonify(correct=True, finished=True)
 
     db.execute(
-        "UPDATE players SET current_level = ?, level_reached_at = ? WHERE id = ?",
-        (next_level["id"], t, p["id"]),
+        "UPDATE players SET current_level = current_level + 1, level_reached_at = ? WHERE id = ?",
+        (t, p["id"]),
     )
     return jsonify(correct=True, finished=False)
 
@@ -279,8 +338,10 @@ def api_hint():
     if not p or st["status"] != "running" or p["finish_time"] is not None:
         return jsonify(error="Game is not active"), 403
     lvl = db.execute(
-        "SELECT id, hint_text FROM levels WHERE id = ? AND track_id = ?",
-        (p["current_level"], st["selected_track"]),
+        """SELECT l.id, l.hint_text FROM player_questions pq
+           JOIN levels l ON l.id = pq.level_id
+           WHERE pq.player_id = ? AND pq.question_order = ? AND l.track_id = ?""",
+        (p["id"], p["current_level"], st["selected_track"]),
     ).fetchone()
     if not lvl:
         return jsonify(error="Level not found"), 404
@@ -309,17 +370,14 @@ def api_leaderboard():
     started_at = st["started_at"]
 
     rows = db.execute(
-        """SELECT p.id, p.name,
-                  (SELECT COUNT(*) FROM levels l
-                   WHERE l.track_id = ? AND l.id <= p.current_level) AS current_level,
+        """SELECT p.id, p.name, p.current_level,
                   p.level_reached_at, p.finish_time, p.hints_used
            FROM players p
            ORDER BY
                (p.finish_time IS NOT NULL) DESC,
                p.current_level DESC,
                COALESCE(p.finish_time, p.level_reached_at, 9e18) ASC,
-               p.id ASC""",
-        (track_id,),
+               p.id ASC"""
     ).fetchall()
 
     players = []
@@ -397,9 +455,7 @@ def admin_status():
     started_at = st["started_at"]
 
     rows = db.execute(
-        """SELECT p.id, p.name,
-                  (SELECT COUNT(*) FROM levels l
-                   WHERE l.track_id = ? AND l.id <= p.current_level) AS current_level,
+        """SELECT p.id, p.name, p.current_level,
                   p.level_reached_at, p.finish_time, p.hints_used,
                   COUNT(s.id) AS attempts
            FROM players p
@@ -409,8 +465,7 @@ def admin_status():
                (p.finish_time IS NOT NULL) DESC,
                p.current_level DESC,
                COALESCE(p.finish_time, p.level_reached_at, 9e18) ASC,
-               p.id ASC""",
-        (track_id,),
+               p.id ASC"""
     ).fetchall()
 
     players = []
@@ -453,9 +508,7 @@ def admin_results():
     track_id = st["selected_track"]
     total_levels = get_total_levels(db, track_id)
     rows = db.execute(
-        """SELECT p.name,
-                  (SELECT COUNT(*) FROM levels l
-                   WHERE l.track_id = ? AND l.id <= p.current_level) AS current_level,
+        """SELECT p.name, p.current_level,
                   p.level_reached_at, p.finish_time, p.hints_used,
                   COUNT(s.id) AS attempts
            FROM players p
@@ -465,8 +518,7 @@ def admin_results():
                (p.finish_time IS NOT NULL) DESC,
                p.current_level DESC,
                COALESCE(p.finish_time, p.level_reached_at, 9e18) ASC,
-               p.id ASC""",
-        (track_id,),
+               p.id ASC"""
     ).fetchall()
 
     workbook = Workbook()
@@ -511,32 +563,72 @@ def admin_results():
 def admin_start():
     if not session.get("admin"):
         return "", 403
-    db = get_db()
-    st = get_state(db)
-    if st["status"] != "lobby":
-        return jsonify(error="The game can only be started from the lobby"), 400
-    if db.execute("SELECT COUNT(*) FROM players").fetchone()[0] < config.MIN_PLAYERS:
-        return jsonify(error=f"Need at least {config.MIN_PLAYERS} players"), 400
-
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
         return jsonify(error="Start options must be a JSON object"), 400
-    track_id = data.get("track_id", st["selected_track"])
-    if type(track_id) is not int:
-        return jsonify(error="Choose a valid level"), 400
-    first_level = db.execute("SELECT MIN(id) FROM levels WHERE track_id = ?", (track_id,)).fetchone()[0]
-    if first_level is None:
-        return jsonify(error="Choose a level with at least one question"), 400
 
-    started_at = now() + (BOSS_INTRO_SECONDS if track_id == 3 else 0)
-    db.execute(
-        "UPDATE players SET current_level = ?, level_reached_at = NULL, finish_time = NULL",
-        (first_level,),
-    )
-    db.execute(
-        "UPDATE game_state SET status = 'running', selected_track = ?, started_at = ? WHERE id = 1",
-        (track_id, started_at),
-    )
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        st = get_state(db)
+        if st["status"] != "lobby":
+            db.execute("ROLLBACK")
+            return jsonify(error="The game can only be started from the lobby"), 400
+        if db.execute("SELECT COUNT(*) FROM players").fetchone()[0] < config.MIN_PLAYERS:
+            db.execute("ROLLBACK")
+            return jsonify(error=f"Need at least {config.MIN_PLAYERS} players"), 400
+
+        track_id = data.get("track_id", st["selected_track"])
+        if type(track_id) is not int:
+            db.execute("ROLLBACK")
+            return jsonify(error="Choose a valid level"), 400
+        shuffle_questions = data.get("shuffle_questions", True)
+        if type(shuffle_questions) is not bool:
+            db.execute("ROLLBACK")
+            return jsonify(error="shuffle_questions must be a boolean"), 400
+        shuffle_questions = shuffle_questions and track_id == 1
+        level_ids = [
+            row["id"]
+            for row in db.execute(
+                "SELECT id FROM levels WHERE track_id = ? ORDER BY id",
+                (track_id,),
+            ).fetchall()
+        ]
+        if not level_ids:
+            db.execute("ROLLBACK")
+            return jsonify(error="Choose a level with at least one question"), 400
+
+        final_question_id = TRACK_FINAL_QUESTION_IDS.get(track_id)
+        if not shuffle_questions or final_question_id not in level_ids:
+            final_question_id = None
+        question_ids_to_assign = [level_id for level_id in level_ids if level_id != final_question_id]
+
+        db.execute("DELETE FROM player_questions")
+        players = db.execute("SELECT id FROM players ORDER BY id").fetchall()
+        for player in players:
+            player_question_ids = question_ids_to_assign.copy()
+            if shuffle_questions:
+                random.shuffle(player_question_ids)
+            if final_question_id is not None:
+                player_question_ids.append(final_question_id)
+            for question_order, level_id in enumerate(player_question_ids, start=1):
+                db.execute(
+                    """INSERT INTO player_questions (player_id, question_order, level_id)
+                       VALUES (?, ?, ?)""",
+                    (player["id"], question_order, level_id),
+                )
+        db.execute(
+            "UPDATE players SET current_level = 1, level_reached_at = NULL, finish_time = NULL"
+        )
+        started_at = now() + (BOSS_INTRO_SECONDS if track_id == 3 else 0)
+        db.execute(
+            "UPDATE game_state SET status = 'running', selected_track = ?, started_at = ? WHERE id = 1",
+            (track_id, started_at),
+        )
+        db.execute("COMMIT")
+    except Exception:
+        db.execute("ROLLBACK")
+        raise
     return jsonify(ok=True)
 
 
@@ -584,6 +676,7 @@ def admin_kick():
         return jsonify(error="Missing player_id"), 400
     db = get_db()
     db.execute("DELETE FROM submissions WHERE player_id = ?", (player_id,))
+    db.execute("DELETE FROM player_questions WHERE player_id = ?", (player_id,))
     db.execute("DELETE FROM players WHERE id = ?", (player_id,))
     return jsonify(ok=True)
 
@@ -594,6 +687,7 @@ def admin_reset():
         return "", 403
     db = get_db()
     db.execute("DELETE FROM submissions")
+    db.execute("DELETE FROM player_questions")
     db.execute("DELETE FROM players")
     db.execute(
         """UPDATE game_state

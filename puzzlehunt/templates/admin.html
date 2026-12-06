@@ -46,6 +46,13 @@
               </option>
             {% endfor %}
           </select>
+          <div id="shuffle-options">
+            <label for="shuffle-questions" style="display:flex; align-items:center; gap:10px;">
+              <input id="shuffle-questions" type="checkbox" checked style="width:auto; margin:0;" />
+              Shuffle question order for each player
+            </label>
+            <p class="muted">Available for Level 1 only. Its final puzzle stays last when shuffling is on.</p>
+          </div>
           <div class="row-actions">
             <button id="btn-start" type="button" {% if not tracks %}disabled{% endif %}>Start Game</button>
             <button id="btn-finish" type="button" class="secondary" style="margin-top:0;">Finish Game</button>

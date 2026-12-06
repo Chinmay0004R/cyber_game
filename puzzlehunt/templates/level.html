@@ -25,7 +25,7 @@
     </section>
 
     <div class="card puzzle-card">
-      <div class="eyebrow"><span class="pulse-dot"></span> QUESTION {{ "%02d"|format(question_number) }}</div>
+      <div class="eyebrow"><span class="pulse-dot"></span> QUESTION {{ "%02d"|format(question_number) }} / PUZZLE {{ "%02d"|format(source_question_number) }}</div>
       <h1>{{ level.title }}</h1>
       <p class="muted puzzle-instructions">Take your time, look for patterns, and enter your best answer below.</p>
       <div class="clue-box">{{ level.clue_text }}</div>
