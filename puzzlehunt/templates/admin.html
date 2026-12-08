@@ -84,6 +84,53 @@
             </tbody>
           </table>
         </div>
+
+        <div class="card">
+          <h2 id="question-editor-title">Add Question</h2>
+          <form id="question-editor-form">
+            <input id="question-id" type="hidden" />
+            <label for="question-level">Level</label>
+            <select id="question-level" required>
+              {% for id, name in [(1, 'Level 1'), (2, 'Level 2'), (3, 'Level 3')] %}
+                <option value="{{ id }}">{{ name }}</option>
+              {% endfor %}
+            </select>
+            <label for="question-title">Question title (optional)</label>
+            <input id="question-title" type="text" maxlength="100" placeholder="Example: Network Detective" />
+            <label for="question-text">Question</label>
+            <textarea id="question-text" rows="4" maxlength="5000" placeholder="Enter the question or clue" required></textarea>
+            <label for="question-answer">Answer</label>
+            <input id="question-answer" type="text" maxlength="500" placeholder="Enter the correct answer" required />
+            <p id="answer-edit-note" class="muted" hidden>Leave answer blank when editing to keep the existing answer.</p>
+            <label for="question-hint">Hint (optional)</label>
+            <textarea id="question-hint" rows="3" maxlength="2000" placeholder="Enter a hint"></textarea>
+            <div class="row-actions">
+              <button id="question-save" type="submit">Add Question</button>
+              <button id="question-cancel" type="button" class="secondary" hidden>Cancel Edit</button>
+            </div>
+          </form>
+          <div id="question-feedback" class="feedback"></div>
+        </div>
+
+        <div class="card">
+          <h2>Questions</h2>
+          <div class="question-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Level</th>
+                  <th>Title</th>
+                  <th>Question</th>
+                  <th>Hint</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-questions-body">
+                <tr><td colspan="5" class="muted">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     {% endif %}
     <div class="dev-credit">Made with ♥ by <a href="https://github.com/Chinmay0004R" target="_blank" rel="noopener noreferrer" aria-label="Chinmay Murkar GitHub">

@@ -376,6 +376,116 @@ if (adminDashboard) {
     window.location.reload();
   });
 
+  const questionForm = document.getElementById("question-editor-form");
+  const questionId = document.getElementById("question-id");
+  const questionLevel = document.getElementById("question-level");
+  const questionTitle = document.getElementById("question-title");
+  const questionText = document.getElementById("question-text");
+  const questionAnswer = document.getElementById("question-answer");
+  const questionHint = document.getElementById("question-hint");
+  const questionSave = document.getElementById("question-save");
+  const questionCancel = document.getElementById("question-cancel");
+  const questionEditorTitle = document.getElementById("question-editor-title");
+  const questionFeedback = document.getElementById("question-feedback");
+  const answerEditNote = document.getElementById("answer-edit-note");
+  const questionsBody = document.getElementById("admin-questions-body");
+
+  function resetQuestionEditor() {
+    questionId.value = "";
+    questionTitle.value = "";
+    questionText.value = "";
+    questionAnswer.value = "";
+    questionHint.value = "";
+    questionAnswer.required = true;
+    questionSave.textContent = "Add Question";
+    questionEditorTitle.textContent = "Add Question";
+    questionCancel.hidden = true;
+    answerEditNote.hidden = true;
+  }
+
+  async function refreshQuestions() {
+    try {
+      const res = await fetch("/api/admin/questions");
+      if (!res.ok) throw new Error("Questions unavailable");
+      const data = await res.json();
+      if (data.questions.length === 0) {
+        questionsBody.innerHTML = `<tr><td colspan="5" class="muted">No questions yet.</td></tr>`;
+        return;
+      }
+      questionsBody.innerHTML = data.questions.map((q) => `
+        <tr>
+          <td>Level ${q.track_id}</td>
+          <td>${escapeHtml(q.title)}</td>
+          <td>${escapeHtml(q.question)}</td>
+          <td>${q.hint ? escapeHtml(q.hint) : "—"}</td>
+          <td>
+            <button type="button" class="secondary small" onclick="editQuestion(${q.id})">Edit</button>
+            <button type="button" class="danger small" onclick="deleteQuestion(${q.id})">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+      window.adminQuestions = data.questions;
+    } catch (_) {
+      questionsBody.innerHTML = `<tr><td colspan="5" class="muted">Couldn't load questions.</td></tr>`;
+    }
+  }
+
+  window.editQuestion = (id) => {
+    const q = (window.adminQuestions || []).find((item) => item.id === id);
+    if (!q) return;
+    questionId.value = String(q.id);
+    questionLevel.value = String(q.track_id);
+    questionTitle.value = q.title;
+    questionText.value = q.question;
+    questionAnswer.value = "";
+    questionHint.value = q.hint;
+    questionAnswer.required = false;
+    questionSave.textContent = "Save Changes";
+    questionEditorTitle.textContent = "Edit Question";
+    questionCancel.hidden = false;
+    answerEditNote.hidden = false;
+    questionEditorTitle.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  window.deleteQuestion = async (id) => {
+    if (!confirm("Delete this question and its submissions?")) return;
+    const res = await postJSON("/api/admin/questions/delete", { id });
+    if (res.ok) {
+      showFeedback(questionFeedback, "Question deleted.", "success");
+      resetQuestionEditor();
+      refreshQuestions();
+      refreshAdmin();
+    } else {
+      showFeedback(questionFeedback, res.data.error || "Couldn't delete question.", "error");
+    }
+  };
+
+  questionCancel.addEventListener("click", resetQuestionEditor);
+  questionForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const editing = Boolean(questionId.value);
+    const body = {
+      id: editing ? Number(questionId.value) : undefined,
+      track_id: Number(questionLevel.value),
+      title: questionTitle.value,
+      question: questionText.value,
+      answer: questionAnswer.value,
+      hint: questionHint.value,
+    };
+    if (!editing) delete body.id;
+    const url = editing ? "/api/admin/questions/update" : "/api/admin/questions";
+    const res = await postJSON(url, body);
+    if (res.ok) {
+      showFeedback(questionFeedback, editing ? "Question updated." : "Question added.", "success");
+      resetQuestionEditor();
+      refreshQuestions();
+      refreshAdmin();
+    } else {
+      showFeedback(questionFeedback, res.data.error || "Couldn't save question.", "error");
+    }
+  });
+
+  refreshQuestions();
   refreshAdmin();
   setInterval(refreshAdmin, 3000);
 }

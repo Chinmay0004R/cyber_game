@@ -444,6 +444,174 @@ def admin_logout():
     return jsonify(ok=True)
 
 
+def require_admin():
+    if not session.get("admin"):
+        return None
+    return True
+
+
+@app.get("/api/admin/questions")
+def admin_questions():
+    if not require_admin():
+        return jsonify(error="Unauthorized"), 403
+    db = get_db()
+    rows = db.execute(
+        """SELECT id, track_id, title, clue_text, hint_text
+           FROM levels
+           ORDER BY track_id, id"""
+    ).fetchall()
+    db.close()
+    questions = [
+        {
+            "id": row["id"],
+            "track_id": row["track_id"],
+            "title": row["title"] or "",
+            "question": row["clue_text"] or "",
+            "hint": row["hint_text"] or "",
+        }
+        for row in rows
+    ]
+    return jsonify(questions=questions)
+
+
+@app.post("/api/admin/questions")
+def admin_create_question():
+    if not require_admin():
+        return jsonify(error="Unauthorized"), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Question data must be a JSON object"), 400
+
+    try:
+        track_id = int(data.get("track_id"))
+    except (TypeError, ValueError):
+        return jsonify(error="Choose a valid level"), 400
+    if track_id not in TRACK_NAMES:
+        return jsonify(error="Choose a valid level"), 400
+
+    question = str(data.get("question") or "").strip()
+    answer = str(data.get("answer") or "").strip()
+    hint = str(data.get("hint") or "").strip()
+    title = str(data.get("title") or "").strip()
+    if not question:
+        return jsonify(error="Question is required"), 400
+    if not answer:
+        return jsonify(error="Answer is required"), 400
+
+    db = get_db()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        max_id = db.execute("SELECT COALESCE(MAX(id), 0) FROM levels").fetchone()[0]
+        level_id = int(max_id) + 1
+        if not title:
+            title = f"{TRACK_NAMES[track_id]} Question"
+        db.execute(
+            """INSERT INTO levels
+               (id, track_id, title, clue_text, answer_hash, hint_text, template, asset)
+               VALUES (?, ?, ?, ?, ?, ?, 'level.html', NULL)""",
+            (level_id, track_id, title, question, hash_answer(answer), hint or None),
+        )
+
+        st = get_state(db)
+        if st["status"] == "running" and st["selected_track"] == track_id:
+            players = db.execute("SELECT id FROM players").fetchall()
+            for player in players:
+                assigned = db.execute(
+                    "SELECT COUNT(*) FROM player_questions WHERE player_id = ?",
+                    (player["id"],),
+                ).fetchone()[0]
+                db.execute(
+                    """INSERT OR IGNORE INTO player_questions (player_id, question_order, level_id)
+                       VALUES (?, ?, ?)""",
+                    (player["id"], int(assigned) + 1, level_id),
+                )
+        db.execute("COMMIT")
+    except Exception:
+        db.execute("ROLLBACK")
+        raise
+    finally:
+        db.close()
+    return jsonify(ok=True, id=level_id)
+
+
+@app.post("/api/admin/questions/update")
+def admin_update_question():
+    if not require_admin():
+        return jsonify(error="Unauthorized"), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Question data must be a JSON object"), 400
+
+    try:
+        level_id = int(data.get("id"))
+        track_id = int(data.get("track_id"))
+    except (TypeError, ValueError):
+        return jsonify(error="Choose a valid question and level"), 400
+    if track_id not in TRACK_NAMES:
+        return jsonify(error="Choose a valid level"), 400
+
+    question = str(data.get("question") or "").strip()
+    answer = str(data.get("answer") or "").strip()
+    hint = str(data.get("hint") or "").strip()
+    title = str(data.get("title") or "").strip()
+    if not question:
+        return jsonify(error="Question is required"), 400
+
+    db = get_db()
+    existing = db.execute("SELECT id FROM levels WHERE id = ?", (level_id,)).fetchone()
+    if not existing:
+        db.close()
+        return jsonify(error="Question not found"), 404
+    st = get_state(db)
+    if st["status"] == "running":
+        current_track = db.execute(
+            "SELECT track_id FROM levels WHERE id = ?", (level_id,)
+        ).fetchone()
+        if current_track and current_track["track_id"] != track_id:
+            db.close()
+            return jsonify(error="Cannot move a question while the game is running"), 400
+
+    assignments = [
+        "track_id = ?",
+        "title = ?",
+        "clue_text = ?",
+        "hint_text = ?",
+    ]
+    values = [track_id, title or f"{TRACK_NAMES[track_id]} Question", question, hint or None]
+    if answer:
+        assignments.append("answer_hash = ?")
+        values.append(hash_answer(answer))
+    values.append(level_id)
+    db.execute(
+        f"UPDATE levels SET {', '.join(assignments)} WHERE id = ?",
+        tuple(values),
+    )
+    db.close()
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/questions/delete")
+def admin_delete_question():
+    if not require_admin():
+        return jsonify(error="Unauthorized"), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        level_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify(error="Choose a valid question"), 400
+
+    db = get_db()
+    st = get_state(db)
+    if st["status"] == "running":
+        db.close()
+        return jsonify(error="Cannot delete questions while the game is running"), 400
+    db.execute("DELETE FROM player_questions WHERE level_id = ?", (level_id,))
+    db.execute("DELETE FROM submissions WHERE level_id = ?", (level_id,))
+    db.execute("DELETE FROM levels WHERE id = ?", (level_id,))
+    db.close()
+    return jsonify(ok=True)
+
+
 @app.get("/api/admin/status")
 def admin_status():
     if not session.get("admin"):
