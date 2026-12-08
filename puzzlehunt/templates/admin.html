@@ -39,9 +39,9 @@
           </div>
 
           <label for="start-track">Level for this game</label>
-          <select id="start-track" {% if not tracks %}disabled{% endif %}>
+          <select id="start-track" {% if not has_playable_tracks %}disabled{% endif %}>
             {% for track in tracks %}
-              <option value="{{ track.id }}" {% if track.id == selected_track %}selected{% endif %}>
+            <option value="{{ track.id }}" {% if not track.question_count %}disabled{% endif %} {% if track.id == selected_track and track.question_count %}selected{% endif %}>
                 {{ track.name }} ({{ track.question_count }} questions{% if not track.hints_available %}, no hints{% endif %})
               </option>
             {% endfor %}
@@ -54,7 +54,7 @@
             <p class="muted">Available for Level 1 only. Its final puzzle stays last when shuffling is on.</p>
           </div>
           <div class="row-actions">
-            <button id="btn-start" type="button" {% if not tracks %}disabled{% endif %}>Start Game</button>
+            <button id="btn-start" type="button" {% if not has_playable_tracks %}disabled{% endif %}>Start Game</button>
             <button id="btn-finish" type="button" class="secondary" style="margin-top:0;">Finish Game</button>
             <button id="btn-reset" type="button" class="danger">Reset All</button>
           </div>
@@ -86,49 +86,10 @@
         </div>
 
         <div class="card">
-          <h2 id="question-editor-title">Add Question</h2>
-          <form id="question-editor-form">
-            <input id="question-id" type="hidden" />
-            <label for="question-level">Level</label>
-            <select id="question-level" required>
-              {% for id, name in [(1, 'Level 1'), (2, 'Level 2'), (3, 'Level 3')] %}
-                <option value="{{ id }}">{{ name }}</option>
-              {% endfor %}
-            </select>
-            <label for="question-title">Question title (optional)</label>
-            <input id="question-title" type="text" maxlength="100" placeholder="Example: Network Detective" />
-            <label for="question-text">Question</label>
-            <textarea id="question-text" rows="4" maxlength="5000" placeholder="Enter the question or clue" required></textarea>
-            <label for="question-answer">Answer</label>
-            <input id="question-answer" type="text" maxlength="500" placeholder="Enter the correct answer" required />
-            <p id="answer-edit-note" class="muted" hidden>Leave answer blank when editing to keep the existing answer.</p>
-            <label for="question-hint">Hint (optional)</label>
-            <textarea id="question-hint" rows="3" maxlength="2000" placeholder="Enter a hint"></textarea>
-            <div class="row-actions">
-              <button id="question-save" type="submit">Add Question</button>
-              <button id="question-cancel" type="button" class="secondary" hidden>Cancel Edit</button>
-            </div>
-          </form>
-          <div id="question-feedback" class="feedback"></div>
-        </div>
-
-        <div class="card">
-          <h2>Questions</h2>
-          <div class="question-table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Level</th>
-                  <th>Title</th>
-                  <th>Question</th>
-                  <th>Hint</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="admin-questions-body">
-                <tr><td colspan="5" class="muted">Loading...</td></tr>
-              </tbody>
-            </table>
+          <h2>Question management</h2>
+          <p class="muted">Add, edit, and organize hunt questions from the dedicated question workspace.</p>
+          <div class="row-actions">
+            <a class="btn" href="{{ url_for('admin_questions_page') }}">Manage Questions</a>
           </div>
         </div>
       </div>

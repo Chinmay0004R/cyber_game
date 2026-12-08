@@ -20,6 +20,16 @@ CREATE TABLE IF NOT EXISTS levels (
     asset TEXT
 );
 
+CREATE TABLE IF NOT EXISTS tracks (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE
+);
+
+INSERT OR IGNORE INTO tracks (id, name) VALUES
+    (1, 'Level 1'),
+    (2, 'Level 2'),
+    (3, 'Level 3');
+
 CREATE TABLE IF NOT EXISTS submissions (
     id INTEGER PRIMARY KEY,
     player_id INTEGER,

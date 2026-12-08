@@ -162,6 +162,83 @@ textarea:focus {
   vertical-align: top;
 }
 
+.question-manager {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.track-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.track-create-form button {
+  width: auto;
+  min-width: 140px;
+}
+
+.question-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+.question-field-wide {
+  grid-column: 1 / -1;
+}
+
+.question-editor-form textarea {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid #344664;
+  border-radius: 12px;
+  background: #0a1222;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.question-table-wrap {
+  max-height: min(72vh, 760px);
+  overflow: auto;
+}
+
+.question-table-wrap table {
+  min-width: 500px;
+  margin-top: 0;
+}
+
+.question-table-wrap th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.question-table-wrap td:nth-child(2) {
+  min-width: 180px;
+  max-width: 280px;
+}
+
+.question-table-wrap td:last-child {
+  min-width: 150px;
+  white-space: nowrap;
+}
+
+.question-table-wrap .small {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  margin: 0 4px 4px 0;
+  font-size: 0.85rem;
+}
+
 button,
 .btn {
   display: inline-flex;
@@ -897,6 +974,24 @@ table tbody tr:hover {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .question-manager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .track-create-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .track-create-form button {
+    width: 100%;
+  }
+
+  .question-table-wrap {
+    max-height: 60vh;
   }
 }
 

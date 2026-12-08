@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CYBER-HUNT — Manage Questions</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="container wide admin-panel">
+    <header>
+      <a class="brand" href="{{ url_for('admin_page') }}">👑 CYBER-HUNT — ADMIN</a>
+      <div class="nav-links">
+        <a href="{{ url_for('admin_page') }}">Game controls</a>
+        <a href="{{ url_for('leaderboard_page') }}">Leaderboard</a>
+        <button id="btn-logout" class="secondary small" style="margin-top:0;">Logout</button>
+      </div>
+    </header>
+
+    <section class="card level-create-card">
+      <div>
+        <h2>Create a level</h2>
+        <p class="muted">Add a named level, then select it when creating questions.</p>
+      </div>
+      <form id="track-create-form" class="track-create-form">
+        <label class="sr-only" for="track-name">New level name</label>
+        <input id="track-name" type="text" maxlength="50" placeholder="Example: Advanced Challenges" required />
+        <button type="submit">Add Level</button>
+      </form>
+      <div id="track-feedback" class="feedback" role="status" aria-live="polite"></div>
+    </section>
+
+    <div class="question-manager">
+      <section class="card question-editor-card">
+        <h1 id="question-editor-title">Add Question</h1>
+        <p class="muted">Create or update a question for any level.</p>
+        <form id="question-editor-form" class="question-editor-form">
+          <input id="question-id" type="hidden" />
+          <div class="question-editor-fields">
+            <div>
+              <label for="question-level">Level</label>
+              <select id="question-level" required>
+                {% for track in tracks %}
+                  <option value="{{ track.id }}" data-track-name="{{ track.name }}" data-question-count="{{ track.question_count }}">{{ track.name }} ({{ track.question_count }} questions)</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="question-title">Question title <span class="muted">(optional)</span></label>
+              <input id="question-title" type="text" maxlength="100" placeholder="Example: Network Detective" />
+            </div>
+            <div class="question-field-wide">
+              <label for="question-text">Question</label>
+              <textarea id="question-text" rows="5" maxlength="5000" placeholder="Enter the question or clue" required></textarea>
+            </div>
+            <div>
+              <label for="question-answer">Answer</label>
+              <input id="question-answer" type="text" maxlength="500" placeholder="Enter the correct answer" required />
+              <p id="answer-edit-note" class="field-help" hidden>Leave blank to keep the current answer.</p>
+            </div>
+            <div>
+              <label for="question-hint">Hint <span class="muted">(optional)</span></label>
+              <textarea id="question-hint" rows="2" maxlength="2000" placeholder="Enter a hint"></textarea>
+            </div>
+          </div>
+          <div class="row-actions">
+            <button id="question-save" type="submit">Add Question</button>
+            <button id="question-cancel" type="button" class="secondary" hidden>Cancel Edit</button>
+          </div>
+        </form>
+        <div id="question-feedback" class="feedback" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="card question-list-card">
+        <div class="section-heading">
+          <div>
+            <h2>Questions</h2>
+            <p class="muted">Select a question to edit it.</p>
+          </div>
+          <span id="question-count" class="badge">Loading...</span>
+        </div>
+        <div class="question-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th>Question</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-questions-body">
+              <tr><td colspan="3" class="muted">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="dev-credit">Made with ♥ by <a href="https://github.com/Chinmay0004R" target="_blank" rel="noopener noreferrer">Chinmay Murkar</a></div>
+  </div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -131,6 +131,12 @@ def init_db():
     level_columns = {row["name"] for row in db.execute("PRAGMA table_info(levels)").fetchall()}
     if "track_id" not in level_columns:
         db.execute("ALTER TABLE levels ADD COLUMN track_id INTEGER NOT NULL DEFAULT 1")
+    for row in db.execute("SELECT DISTINCT track_id FROM levels").fetchall():
+        track_id = row["track_id"]
+        db.execute(
+            "INSERT OR IGNORE INTO tracks (id, name) VALUES (?, ?)",
+            (track_id, f"Level {track_id}"),
+        )
     if "selected_track" not in columns:
         db.execute("ALTER TABLE game_state ADD COLUMN selected_track INTEGER NOT NULL DEFAULT 1")
     if "hints_enabled" not in columns:

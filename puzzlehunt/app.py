@@ -14,11 +14,6 @@ app.secret_key = config.SECRET_KEY
 init_db()
 seed_if_empty()
 
-TRACK_NAMES = {
-    1: "Level 1",
-    2: "Level 2",
-    3: "Level 3",
-}
 TRACK_FINAL_QUESTION_IDS = {
     1: 10,
 }
@@ -48,19 +43,25 @@ def get_total_levels(db, track_id: int) -> int:
     return db.execute("SELECT COUNT(*) FROM levels WHERE track_id = ?", (track_id,)).fetchone()[0]
 
 
+def get_track_name(db, track_id: int) -> str:
+    row = db.execute("SELECT name FROM tracks WHERE id = ?", (track_id,)).fetchone()
+    return row["name"] if row else f"Level {track_id}"
+
+
 def get_tracks(db):
     rows = db.execute(
-        """SELECT track_id, COUNT(*) AS question_count,
-                  SUM(CASE WHEN hint_text IS NOT NULL AND TRIM(hint_text) != '' THEN 1 ELSE 0 END)
+        """SELECT t.id AS track_id, t.name, COUNT(l.id) AS question_count,
+                  SUM(CASE WHEN l.hint_text IS NOT NULL AND TRIM(l.hint_text) != '' THEN 1 ELSE 0 END)
                       AS questions_with_hints
-           FROM levels
-           GROUP BY track_id
-           ORDER BY track_id"""
+           FROM tracks t
+           LEFT JOIN levels l ON l.track_id = t.id
+           GROUP BY t.id, t.name
+           ORDER BY t.id"""
     ).fetchall()
     return [
         {
             "id": row["track_id"],
-            "name": TRACK_NAMES.get(row["track_id"], f"Level {row['track_id']}"),
+            "name": row["name"],
             "question_count": row["question_count"],
             "hints_available": row["questions_with_hints"] > 0,
         }
@@ -205,7 +206,7 @@ def level_page():
         template_name,
         player=p,
         level=lvl,
-        track_name=TRACK_NAMES.get(track_id, f"Level {track_id}"),
+        track_name=get_track_name(db, track_id),
         question_number=question_number,
         source_question_number=source_question_number,
         total_levels=total_levels,
@@ -400,6 +401,7 @@ def api_leaderboard():
         started_at=started_at,
         total_levels=total_levels,
         selected_track=track_id,
+        selected_track_name=get_track_name(db, track_id),
         hints_enabled=bool(st["hints_enabled"]),
         submissions_enabled=bool(st["submissions_enabled"]),
         players=players,
@@ -415,17 +417,30 @@ def admin_page():
     is_admin = bool(session.get("admin"))
     tracks = []
     selected_track = 1
+    has_playable_tracks = False
     if is_admin:
         db = get_db()
         st = get_state(db)
         tracks = get_tracks(db)
         selected_track = st["selected_track"]
+        has_playable_tracks = any(track["question_count"] for track in tracks)
     return render_template(
         "admin.html",
         is_admin=is_admin,
         tracks=tracks,
         selected_track=selected_track,
+        has_playable_tracks=has_playable_tracks,
     )
+
+
+@app.get("/admin/questions")
+def admin_questions_page():
+    if not require_admin():
+        return redirect(url_for("admin_page"))
+    db = get_db()
+    tracks = get_tracks(db)
+    db.close()
+    return render_template("admin_questions.html", tracks=tracks)
 
 
 @app.post("/admin/login")
@@ -450,21 +465,55 @@ def require_admin():
     return True
 
 
+@app.post("/api/admin/tracks")
+def admin_create_track():
+    if not require_admin():
+        return jsonify(error="Unauthorized"), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Level data must be a JSON object"), 400
+    name = str(data.get("name") or "").strip()
+    if not name:
+        return jsonify(error="Level name is required"), 400
+    if len(name) > 50:
+        return jsonify(error="Level name must be 50 characters or fewer"), 400
+
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        if db.execute(
+            "SELECT 1 FROM tracks WHERE name = ? COLLATE NOCASE",
+            (name,),
+        ).fetchone():
+            db.execute("ROLLBACK")
+            return jsonify(error="A level with that name already exists"), 409
+        cursor = db.execute("INSERT INTO tracks (name) VALUES (?)", (name,))
+        db.execute("COMMIT")
+    except Exception:
+        db.execute("ROLLBACK")
+        raise
+    finally:
+        db.close()
+    return jsonify(ok=True, track={"id": cursor.lastrowid, "name": name})
+
+
 @app.get("/api/admin/questions")
 def admin_questions():
     if not require_admin():
         return jsonify(error="Unauthorized"), 403
     db = get_db()
     rows = db.execute(
-        """SELECT id, track_id, title, clue_text, hint_text
-           FROM levels
-           ORDER BY track_id, id"""
+        """SELECT l.id, l.track_id, t.name AS track_name, l.title, l.clue_text, l.hint_text
+           FROM levels l
+           JOIN tracks t ON t.id = l.track_id
+           ORDER BY l.track_id, l.id"""
     ).fetchall()
     db.close()
     questions = [
         {
             "id": row["id"],
             "track_id": row["track_id"],
+            "track_name": row["track_name"],
             "title": row["title"] or "",
             "question": row["clue_text"] or "",
             "hint": row["hint_text"] or "",
@@ -486,9 +535,6 @@ def admin_create_question():
         track_id = int(data.get("track_id"))
     except (TypeError, ValueError):
         return jsonify(error="Choose a valid level"), 400
-    if track_id not in TRACK_NAMES:
-        return jsonify(error="Choose a valid level"), 400
-
     question = str(data.get("question") or "").strip()
     answer = str(data.get("answer") or "").strip()
     hint = str(data.get("hint") or "").strip()
@@ -500,11 +546,14 @@ def admin_create_question():
 
     db = get_db()
     try:
+        track_name = get_track_name(db, track_id)
+        if not db.execute("SELECT 1 FROM tracks WHERE id = ?", (track_id,)).fetchone():
+            return jsonify(error="Choose a valid level"), 400
         db.execute("BEGIN IMMEDIATE")
         max_id = db.execute("SELECT COALESCE(MAX(id), 0) FROM levels").fetchone()[0]
         level_id = int(max_id) + 1
         if not title:
-            title = f"{TRACK_NAMES[track_id]} Question"
+            title = f"{track_name} Question"
         db.execute(
             """INSERT INTO levels
                (id, track_id, title, clue_text, answer_hash, hint_text, template, asset)
@@ -547,9 +596,6 @@ def admin_update_question():
         track_id = int(data.get("track_id"))
     except (TypeError, ValueError):
         return jsonify(error="Choose a valid question and level"), 400
-    if track_id not in TRACK_NAMES:
-        return jsonify(error="Choose a valid level"), 400
-
     question = str(data.get("question") or "").strip()
     answer = str(data.get("answer") or "").strip()
     hint = str(data.get("hint") or "").strip()
@@ -558,6 +604,9 @@ def admin_update_question():
         return jsonify(error="Question is required"), 400
 
     db = get_db()
+    if not db.execute("SELECT 1 FROM tracks WHERE id = ?", (track_id,)).fetchone():
+        db.close()
+        return jsonify(error="Choose a valid level"), 400
     existing = db.execute("SELECT id FROM levels WHERE id = ?", (level_id,)).fetchone()
     if not existing:
         db.close()
@@ -577,7 +626,7 @@ def admin_update_question():
         "clue_text = ?",
         "hint_text = ?",
     ]
-    values = [track_id, title or f"{TRACK_NAMES[track_id]} Question", question, hint or None]
+    values = [track_id, title or f"{get_track_name(db, track_id)} Question", question, hint or None]
     if answer:
         assignments.append("answer_hash = ?")
         values.append(hash_answer(answer))
@@ -659,6 +708,7 @@ def admin_status():
         max_players=config.MAX_PLAYERS,
         total_levels=total_levels,
         selected_track=track_id,
+        selected_track_name=get_track_name(db, track_id),
         tracks=get_tracks(db),
         hints_enabled=bool(st["hints_enabled"]),
         submissions_enabled=bool(st["submissions_enabled"]),
@@ -748,6 +798,9 @@ def admin_start():
 
         track_id = data.get("track_id", st["selected_track"])
         if type(track_id) is not int:
+            db.execute("ROLLBACK")
+            return jsonify(error="Choose a valid level"), 400
+        if not db.execute("SELECT 1 FROM tracks WHERE id = ?", (track_id,)).fetchone():
             db.execute("ROLLBACK")
             return jsonify(error="Choose a valid level"), 400
         shuffle_questions = data.get("shuffle_questions", True)

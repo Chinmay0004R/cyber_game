@@ -213,9 +213,10 @@ if (lbBody) {
       if (data.players.length === 0) {
         lbBody.innerHTML = `<tr><td colspan="5" class="muted">No players yet.</td></tr>`;
       } else {
+        const trackName = escapeHtml(data.selected_track_name);
         lbBody.innerHTML = data.players
           .map((p) => {
-            const prog = p.finished ? "FINISHED" : `Level ${data.selected_track} — Question ${p.current_level} / ${data.total_levels}`;
+            const prog = p.finished ? "FINISHED" : `${trackName} — Question ${p.current_level} / ${data.total_levels}`;
             return `<tr class="${p.rank <= 3 ? "top-rank" : ""}">
               <td>#${p.rank}</td>
               <td>${escapeHtml(p.name)}</td>
@@ -294,9 +295,10 @@ if (adminDashboard) {
       if (data.players.length === 0) {
         tbody.innerHTML = `<tr><td colspan="6" class="muted">Waiting for players to join...</td></tr>`;
       } else {
+        const trackName = escapeHtml(data.selected_track_name);
         tbody.innerHTML = data.players
           .map((p) => {
-            const prog = p.finished ? "FINISHED" : `L${data.selected_track} — Q${p.current_level}/${data.total_levels}`;
+            const prog = p.finished ? "FINISHED" : `${trackName} — Q${p.current_level}/${data.total_levels}`;
             return `<tr>
               <td>${escapeHtml(p.name)}</td>
               <td>${prog}</td>
@@ -371,12 +373,51 @@ if (adminDashboard) {
     }
   });
 
-  document.getElementById("btn-logout").addEventListener("click", async () => {
-    await postJSON("/admin/logout");
-    window.location.reload();
-  });
+  refreshAdmin();
+  setInterval(refreshAdmin, 3000);
+}
 
-  const questionForm = document.getElementById("question-editor-form");
+const adminLogoutButton = document.getElementById("btn-logout");
+if (adminLogoutButton) {
+  adminLogoutButton.addEventListener("click", async () => {
+    await postJSON("/admin/logout");
+    window.location.href = "/admin";
+  });
+}
+
+const trackCreateForm = document.getElementById("track-create-form");
+if (trackCreateForm) {
+  const trackName = document.getElementById("track-name");
+  const trackFeedback = document.getElementById("track-feedback");
+  const questionLevel = document.getElementById("question-level");
+
+  trackCreateForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await postJSON("/api/admin/tracks", { name: trackName.value });
+      if (!res.ok) {
+        showFeedback(trackFeedback, res.data.error || "Couldn't create level.", "error");
+        return;
+      }
+
+      const option = document.createElement("option");
+      option.value = String(res.data.track.id);
+      option.dataset.trackName = res.data.track.name;
+      option.dataset.questionCount = "0";
+      option.textContent = `${res.data.track.name} (0 questions)`;
+      questionLevel.add(option);
+      questionLevel.value = option.value;
+      showFeedback(trackFeedback, `Level "${res.data.track.name}" created. Add its first question below.`, "success");
+      trackName.value = "";
+      trackName.focus();
+    } catch (_) {
+      showFeedback(trackFeedback, "Couldn't reach the server. Please try again.", "error");
+    }
+  });
+}
+
+const questionForm = document.getElementById("question-editor-form");
+if (questionForm) {
   const questionId = document.getElementById("question-id");
   const questionLevel = document.getElementById("question-level");
   const questionTitle = document.getElementById("question-title");
@@ -389,9 +430,13 @@ if (adminDashboard) {
   const questionFeedback = document.getElementById("question-feedback");
   const answerEditNote = document.getElementById("answer-edit-note");
   const questionsBody = document.getElementById("admin-questions-body");
+  const questionCount = document.getElementById("question-count");
 
   function resetQuestionEditor() {
+    const selectedTrack = questionLevel.value;
+    const firstTrack = questionLevel.options[0];
     questionId.value = "";
+    questionLevel.value = selectedTrack || (firstTrack ? firstTrack.value : "");
     questionTitle.value = "";
     questionText.value = "";
     questionAnswer.value = "";
@@ -408,25 +453,25 @@ if (adminDashboard) {
       const res = await fetch("/api/admin/questions");
       if (!res.ok) throw new Error("Questions unavailable");
       const data = await res.json();
+      window.adminQuestions = data.questions;
+      questionCount.textContent = `${data.questions.length} questions`;
       if (data.questions.length === 0) {
-        questionsBody.innerHTML = `<tr><td colspan="5" class="muted">No questions yet.</td></tr>`;
+        questionsBody.innerHTML = `<tr><td colspan="3" class="muted">No questions yet.</td></tr>`;
         return;
       }
       questionsBody.innerHTML = data.questions.map((q) => `
         <tr>
-          <td>Level ${q.track_id}</td>
-          <td>${escapeHtml(q.title)}</td>
-          <td>${escapeHtml(q.question)}</td>
-          <td>${q.hint ? escapeHtml(q.hint) : "—"}</td>
+          <td>${escapeHtml(q.track_name)}</td>
+          <td><strong>${escapeHtml(q.title)}</strong><br>${escapeHtml(q.question)}</td>
           <td>
             <button type="button" class="secondary small" onclick="editQuestion(${q.id})">Edit</button>
             <button type="button" class="danger small" onclick="deleteQuestion(${q.id})">Delete</button>
           </td>
         </tr>
       `).join("");
-      window.adminQuestions = data.questions;
     } catch (_) {
-      questionsBody.innerHTML = `<tr><td colspan="5" class="muted">Couldn't load questions.</td></tr>`;
+      questionCount.textContent = "Unavailable";
+      questionsBody.innerHTML = `<tr><td colspan="3" class="muted">Couldn't load questions. Please refresh to try again.</td></tr>`;
     }
   }
 
@@ -454,7 +499,6 @@ if (adminDashboard) {
       showFeedback(questionFeedback, "Question deleted.", "success");
       resetQuestionEditor();
       refreshQuestions();
-      refreshAdmin();
     } else {
       showFeedback(questionFeedback, res.data.error || "Couldn't delete question.", "error");
     }
@@ -477,17 +521,22 @@ if (adminDashboard) {
     const res = await postJSON(url, body);
     if (res.ok) {
       showFeedback(questionFeedback, editing ? "Question updated." : "Question added.", "success");
+      if (!editing) {
+        const selectedOption = questionLevel.selectedOptions[0];
+        if (selectedOption) {
+          const count = Number(selectedOption.dataset.questionCount || 0) + 1;
+          selectedOption.dataset.questionCount = String(count);
+          selectedOption.textContent = `${selectedOption.dataset.trackName || "Level"} (${count} questions)`;
+        }
+      }
       resetQuestionEditor();
       refreshQuestions();
-      refreshAdmin();
     } else {
       showFeedback(questionFeedback, res.data.error || "Couldn't save question.", "error");
     }
   });
 
   refreshQuestions();
-  refreshAdmin();
-  setInterval(refreshAdmin, 3000);
 }
 
 function escapeHtml(str) {

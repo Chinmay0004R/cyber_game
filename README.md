@@ -29,7 +29,8 @@ cybur_hunt/
     │   ├── level.html          # Default clue & answer submission page (/level)
     │   ├── level_06.html       # Custom template with HTML-comment clue
     │   ├── leaderboard.html    # Live standings (/leaderboard)
-    │   └── admin.html          # Host login & control panel (/admin)
+    │   ├── admin.html          # Host login & control panel (/admin)
+    │   └── admin_questions.html # Admin-only question management (/admin/questions)
     └── static/
         ├── style.css           # Mobile-first dark-mode styling
         ├── app.js              # Polling, form submissions, and admin actions
@@ -126,6 +127,7 @@ The server binds to `0.0.0.0:5000` so devices on the same Wi-Fi/LAN can connect 
 - **Players (Phones):** `http://<host-ip>:5000/`
 - **Projector / TV:** `http://<host-ip>:5000/leaderboard`
 - **Host / Admin Panel:** `http://<host-ip>:5000/admin`
+- **Question Management:** `http://<host-ip>:5000/admin/questions` (requires admin login)
 
 ### Admin Controls
 - **Choose level and start**: Select one of the three question sets; Level 3 has 3 questions and does not provide hints.
@@ -133,6 +135,7 @@ The server binds to `0.0.0.0:5000` so devices on the same Wi-Fi/LAN can connect 
 - **Finish Game**: Transitions to `finished` and locks submissions.
 - **Pause / Resume hints and submissions**: Independently disables or re-enables hints and answer submissions. Settings persist until changed or the game is reset.
 - **Download results (.xlsx)**: Downloads ranked player standings, progress, elapsed time, hints used, and total attempts as an Excel workbook.
+- **Manage Levels and Questions**: Opens the admin-only question workspace to create named levels, then add, edit, and delete questions within them. A level must contain at least one question before it can be selected to start a game.
 - **Kick**: Removes a specific player and their submissions, freeing their lobby slot.
 - **Reset All**: Clears all players and submissions and returns `game_state` to `lobby`.
 
