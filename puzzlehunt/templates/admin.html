@@ -40,19 +40,18 @@
 
           <label for="start-track">Level for this game</label>
           <select id="start-track" {% if not has_playable_tracks %}disabled{% endif %}>
+            {% if not tracks %}
+              <option value="" selected disabled>Create a level first</option>
+            {% endif %}
             {% for track in tracks %}
             <option value="{{ track.id }}" {% if not track.question_count %}disabled{% endif %} {% if track.id == selected_track and track.question_count %}selected{% endif %}>
                 {{ track.name }} ({{ track.question_count }} questions{% if not track.hints_available %}, no hints{% endif %})
               </option>
             {% endfor %}
           </select>
-          <div id="shuffle-options">
-            <label for="shuffle-questions" style="display:flex; align-items:center; gap:10px;">
-              <input id="shuffle-questions" type="checkbox" checked style="width:auto; margin:0;" />
-              Shuffle question order for each player
-            </label>
-            <p class="muted">Available for Level 1 only. Its final puzzle stays last when shuffling is on.</p>
-          </div>
+          {% if not has_playable_tracks %}
+            <p class="muted">Create a level and add at least one question before starting the game.</p>
+          {% endif %}
           <div class="row-actions">
             <button id="btn-start" type="button" {% if not has_playable_tracks %}disabled{% endif %}>Start Game</button>
             <button id="btn-finish" type="button" class="secondary" style="margin-top:0;">Finish Game</button>

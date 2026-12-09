@@ -14,6 +14,11 @@ def seed():
     db = get_db()
     loaded = load_levels()
     for lvl in loaded:
+        track_id = lvl.get("track_id", 1)
+        db.execute(
+            "INSERT OR IGNORE INTO tracks (id, name) VALUES (?, ?)",
+            (track_id, f"Level {track_id}"),
+        )
         db.execute(
             """INSERT INTO levels (id, track_id, title, clue_text, answer_hash, hint_text, template, asset)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -27,7 +32,7 @@ def seed():
                    asset=excluded.asset""",
             (
                 lvl["id"],
-                lvl.get("track_id", 1),
+                track_id,
                 lvl["title"],
                 lvl["clue_text"],
                 hash_answer(lvl["answer"]),
@@ -38,35 +43,6 @@ def seed():
         )
     db.close()
     print(f"Seeded {len(loaded)} levels into puzzlehunt.db")
-
-
-def seed_if_empty():
-    """Seed empty databases and add newly introduced levels without overwriting existing clues."""
-    db = get_db()
-    count = db.execute("SELECT COUNT(*) FROM levels").fetchone()[0]
-    if count == 0:
-        db.close()
-        seed()
-        return
-
-    for lvl in load_levels():
-        db.execute(
-            """INSERT OR IGNORE INTO levels
-               (id, track_id, title, clue_text, answer_hash, hint_text, template, asset)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                lvl["id"],
-                lvl.get("track_id", 1),
-                lvl["title"],
-                lvl["clue_text"],
-                hash_answer(lvl["answer"]),
-                lvl["hint"],
-                lvl.get("template", "level.html"),
-                lvl.get("asset"),
-            ),
-        )
-    db.close()
-
 
 if __name__ == "__main__":
     seed()

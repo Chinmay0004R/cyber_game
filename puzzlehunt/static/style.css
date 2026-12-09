@@ -172,14 +172,27 @@ textarea:focus {
 .track-create-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
   gap: 10px;
   margin-top: 12px;
+}
+
+.track-create-form input {
+  margin-bottom: 0;
 }
 
 .track-create-form button {
   width: auto;
   min-width: 140px;
+}
+
+.level-create-card {
+  border-color: rgba(56, 189, 248, 0.3);
+  background: linear-gradient(145deg, rgba(17, 24, 39, 0.98), rgba(15, 32, 52, 0.96));
+}
+
+.level-create-card .section-heading {
+  align-items: flex-start;
 }
 
 .question-editor-fields {
@@ -988,6 +1001,10 @@ table tbody tr:hover {
 
   .track-create-form button {
     width: 100%;
+  }
+
+  .level-create-card .section-heading {
+    align-items: flex-start;
   }
 
   .question-table-wrap {

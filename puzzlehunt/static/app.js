@@ -262,18 +262,7 @@ if (adminDashboard) {
   const tbody = document.getElementById("admin-players-body");
   const fb = document.getElementById("admin-feedback");
   const startTrack = document.getElementById("start-track");
-  const shuffleOptions = document.getElementById("shuffle-options");
-  const shuffleQuestions = document.getElementById("shuffle-questions");
   let gameStatus = "lobby";
-
-  function updateShuffleControl() {
-    const levelOneSelected = Number(startTrack.value) === 1;
-    shuffleOptions.hidden = !levelOneSelected;
-    shuffleQuestions.disabled = gameStatus !== "lobby" || !levelOneSelected;
-  }
-
-  startTrack.addEventListener("change", updateShuffleControl);
-  updateShuffleControl();
 
   async function refreshAdmin() {
     try {
@@ -288,7 +277,6 @@ if (adminDashboard) {
       countEl.textContent = `${data.players.length} / ${data.max_players} players (min ${data.min_players} to start)`;
       startTrack.disabled = data.status !== "lobby";
       gameStatus = data.status;
-      updateShuffleControl();
       document.getElementById("btn-toggle-hints").textContent = data.hints_enabled ? "Pause hints" : "Resume hints";
       document.getElementById("btn-toggle-submissions").textContent = data.submissions_enabled ? "Pause submissions" : "Resume submissions";
 
@@ -324,7 +312,6 @@ if (adminDashboard) {
   document.getElementById("btn-start").addEventListener("click", async () => {
     const res = await postJSON("/admin/start", {
       track_id: Number(startTrack.value),
-      shuffle_questions: shuffleQuestions.checked,
     });
     if (res.ok) {
       showFeedback(fb, "Game started!", "success");
@@ -390,9 +377,15 @@ if (trackCreateForm) {
   const trackName = document.getElementById("track-name");
   const trackFeedback = document.getElementById("track-feedback");
   const questionLevel = document.getElementById("question-level");
+  const trackCount = document.getElementById("track-count");
+  const createTrackButton = document.getElementById("track-create-button");
+  const trackLimitNote = document.getElementById("track-limit-note");
+  const maxTracks = Number(trackCreateForm.dataset.maxLevels);
+  let currentTrackCount = Number(trackCreateForm.dataset.trackCount);
 
   trackCreateForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (currentTrackCount >= maxTracks) return;
     try {
       const res = await postJSON("/api/admin/tracks", { name: trackName.value });
       if (!res.ok) {
@@ -407,6 +400,10 @@ if (trackCreateForm) {
       option.textContent = `${res.data.track.name} (0 questions)`;
       questionLevel.add(option);
       questionLevel.value = option.value;
+      currentTrackCount += 1;
+      trackCount.textContent = `${currentTrackCount} / ${maxTracks} levels`;
+      createTrackButton.disabled = currentTrackCount >= maxTracks;
+      trackLimitNote.hidden = currentTrackCount < maxTracks;
       showFeedback(trackFeedback, `Level "${res.data.track.name}" created. Add its first question below.`, "success");
       trackName.value = "";
       trackName.focus();

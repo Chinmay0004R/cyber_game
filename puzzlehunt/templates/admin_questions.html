@@ -18,15 +18,19 @@
     </header>
 
     <section class="card level-create-card">
-      <div>
-        <h2>Create a level</h2>
-        <p class="muted">Add a named level, then select it when creating questions.</p>
+      <div class="section-heading">
+        <div>
+          <h2>Create a level</h2>
+          <p class="muted">Create up to {{ max_tracks }} levels, then add questions to each one.</p>
+        </div>
+        <span id="track-count" class="badge">{{ tracks|length }} / {{ max_tracks }} levels</span>
       </div>
-      <form id="track-create-form" class="track-create-form">
+      <form id="track-create-form" class="track-create-form" data-track-count="{{ tracks|length }}" data-max-levels="{{ max_tracks }}">
         <label class="sr-only" for="track-name">New level name</label>
         <input id="track-name" type="text" maxlength="50" placeholder="Example: Advanced Challenges" required />
-        <button type="submit">Add Level</button>
+        <button id="track-create-button" type="submit" {% if tracks|length >= max_tracks %}disabled{% endif %}>Add Level</button>
       </form>
+      <p id="track-limit-note" class="field-help" {% if tracks|length < max_tracks %}hidden{% endif %}>You’ve reached the 10-level limit.</p>
       <div id="track-feedback" class="feedback" role="status" aria-live="polite"></div>
     </section>
 
@@ -40,6 +44,9 @@
             <div>
               <label for="question-level">Level</label>
               <select id="question-level" required>
+                {% if not tracks %}
+                  <option value="" selected disabled>Create a level first</option>
+                {% endif %}
                 {% for track in tracks %}
                   <option value="{{ track.id }}" data-track-name="{{ track.name }}" data-question-count="{{ track.question_count }}">{{ track.name }} ({{ track.question_count }} questions)</option>
                 {% endfor %}

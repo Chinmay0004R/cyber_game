@@ -1,6 +1,6 @@
 # Cybur Hunt (`puzzlehunt`)
 
-A multiplayer, mobile-friendly web puzzle hunt built with **Python**, **Flask**, and **SQLite**. Players join a shared lobby from their phones, race through one of three cyber-themed question sets once the host starts the game, and compete on a live auto-refreshing leaderboard.
+A multiplayer, mobile-friendly web puzzle hunt built with **Python**, **Flask**, and **SQLite**. Players join a shared lobby from their phones, race through a host-configured question set once the game starts, and compete on a live auto-refreshing leaderboard.
 
 ---
 
@@ -16,13 +16,11 @@ cybur_hunt/
     ├── db.py                   # SQLite connection helper & init_db()
     ├── schema.sql              # Database schema (players, tracked levels, submissions, game_state)
     ├── seed_levels.py          # Hashes answers (SHA-256) and seeds levels into SQLite
-    ├── puzzlehunt.db           # SQLite database (created by seed_levels.py)
+    ├── puzzlehunt.db           # SQLite runtime database
     ├── requirements.txt        # Python dependencies (Flask and openpyxl)
     ├── levels/
     │   ├── __init__.py         # Auto-discovers and sorts LEVEL dicts by id
-    │   ├── level_01.py ... level_10.py  # Level 1: 10 questions
-    │   ├── level_11.py ... level_15.py  # Level 2: 5 questions
-    │   └── level_16.py ... level_18.py  # Level 3: 3 questions, no hints
+    │   └── level_01.py ... level_18.py  # Optional bundled example questions
     ├── templates/
     │   ├── join.html           # Player name entry (/)
     │   ├── lobby.html          # Waiting room (/lobby)
@@ -54,7 +52,7 @@ The `game_state` table (single row, `id = 1`) controls what players can do:
 ### Player Flow
 1. **Join (`/`)**: A player enters a unique handle (up to 30 characters). `POST /api/join` uses a `BEGIN IMMEDIATE` SQLite transaction to enforce the `MAX_PLAYERS` (15) cap and uniqueness, then stores `pid` in a signed Flask session cookie.
 2. **Lobby (`/lobby`)**: Polls `GET /api/lobby` every 2.5 seconds to show the current player count (`n / 15`) and joined names. If the host kicks a player, they are redirected back to `/`.
-3. **Start (`/admin`)**: The host chooses Level 1 (10 questions), Level 2 (5 questions), or Level 3 (3 questions, no hints). For Level 1, the host can choose whether to shuffle question order; shuffling is on by default and creates a separate randomized order for each player, with Puzzle 10 kept last. Levels 2 and 3 always use their original question order. The server requires at least `MIN_PLAYERS` (2) players; Level 3 begins with a synchronized 10-second boss intro before questions unlock.
+3. **Set up and start (`/admin/questions`, `/admin`)**: The host can create up to 10 named levels and add questions to each. No question set is loaded automatically. The host chooses a level with at least one question on the admin page and starts the game; questions are presented in the order they were added. The server requires at least `MIN_PLAYERS` (2) players.
 4. **Play (`/level`)**: Lobby clients automatically redirect to `/level`.
    - The server always reads `current_level` from the player's database record (never from the client). The displayed question number is that player's progress; the puzzle number identifies the original puzzle.
    - **Rate Limiting**: `POST /api/submit` enforces a `RATE_LIMIT_SECONDS` (3s) cooldown per player, returning HTTP `429` (`"Slow down"`) if exceeded.
@@ -94,12 +92,12 @@ cd puzzlehunt
 pip install -r requirements.txt
 ```
 
-### 2. Seed the Database
-Run `seed_levels.py` to create `puzzlehunt.db` from `schema.sql` and load all three question sets (18 questions total) with SHA-256 hashed answers:
+### 2. Optional: Load Example Questions
+The app starts with no preset levels. To load the bundled example questions into a fresh database:
 ```powershell
 python seed_levels.py
 ```
-*(Re-run `python seed_levels.py` anytime you edit level clues, hints, or answers.)*
+*(This is optional; levels and questions can also be created in the admin question workspace.)*
 
 ### 3. Set Environment Variables & Start the Server
 **PowerShell (Windows):**

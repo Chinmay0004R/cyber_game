@@ -1,23 +1,17 @@
 import hashlib
 import io
-import random
 import time
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
 from openpyxl import Workbook
 
 import config
 from db import get_db, init_db
-from seed_levels import seed_if_empty
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 init_db()
-seed_if_empty()
 
-TRACK_FINAL_QUESTION_IDS = {
-    1: 10,
-}
-BOSS_INTRO_SECONDS = 10
+MAX_TRACKS = 10
 
 
 def now() -> float:
@@ -174,12 +168,6 @@ def level_page():
         return redirect(url_for("lobby_page"))
     if p["finish_time"] is not None:
         return redirect(url_for("leaderboard_page"))
-    if st["started_at"] and st["started_at"] > now():
-        return render_template(
-            "boss_intro.html",
-            start_delay_ms=max(0, round((st["started_at"] - now()) * 1000)),
-        )
-
     track_id = st["selected_track"]
     assignment = db.execute(
         """SELECT level_id FROM player_questions
@@ -430,6 +418,7 @@ def admin_page():
         tracks=tracks,
         selected_track=selected_track,
         has_playable_tracks=has_playable_tracks,
+        max_tracks=MAX_TRACKS,
     )
 
 
@@ -440,7 +429,11 @@ def admin_questions_page():
     db = get_db()
     tracks = get_tracks(db)
     db.close()
-    return render_template("admin_questions.html", tracks=tracks)
+    return render_template(
+        "admin_questions.html",
+        tracks=tracks,
+        max_tracks=MAX_TRACKS,
+    )
 
 
 @app.post("/admin/login")
@@ -487,6 +480,10 @@ def admin_create_track():
         ).fetchone():
             db.execute("ROLLBACK")
             return jsonify(error="A level with that name already exists"), 409
+        track_count = db.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
+        if track_count >= MAX_TRACKS:
+            db.execute("ROLLBACK")
+            return jsonify(error=f"You can create up to {MAX_TRACKS} levels"), 409
         cursor = db.execute("INSERT INTO tracks (name) VALUES (?)", (name,))
         db.execute("COMMIT")
     except Exception:
@@ -803,11 +800,6 @@ def admin_start():
         if not db.execute("SELECT 1 FROM tracks WHERE id = ?", (track_id,)).fetchone():
             db.execute("ROLLBACK")
             return jsonify(error="Choose a valid level"), 400
-        shuffle_questions = data.get("shuffle_questions", True)
-        if type(shuffle_questions) is not bool:
-            db.execute("ROLLBACK")
-            return jsonify(error="shuffle_questions must be a boolean"), 400
-        shuffle_questions = shuffle_questions and track_id == 1
         level_ids = [
             row["id"]
             for row in db.execute(
@@ -819,20 +811,10 @@ def admin_start():
             db.execute("ROLLBACK")
             return jsonify(error="Choose a level with at least one question"), 400
 
-        final_question_id = TRACK_FINAL_QUESTION_IDS.get(track_id)
-        if not shuffle_questions or final_question_id not in level_ids:
-            final_question_id = None
-        question_ids_to_assign = [level_id for level_id in level_ids if level_id != final_question_id]
-
         db.execute("DELETE FROM player_questions")
         players = db.execute("SELECT id FROM players ORDER BY id").fetchall()
         for player in players:
-            player_question_ids = question_ids_to_assign.copy()
-            if shuffle_questions:
-                random.shuffle(player_question_ids)
-            if final_question_id is not None:
-                player_question_ids.append(final_question_id)
-            for question_order, level_id in enumerate(player_question_ids, start=1):
+            for question_order, level_id in enumerate(level_ids, start=1):
                 db.execute(
                     """INSERT INTO player_questions (player_id, question_order, level_id)
                        VALUES (?, ?, ?)""",
@@ -841,7 +823,7 @@ def admin_start():
         db.execute(
             "UPDATE players SET current_level = 1, level_reached_at = NULL, finish_time = NULL"
         )
-        started_at = now() + (BOSS_INTRO_SECONDS if track_id == 3 else 0)
+        started_at = now()
         db.execute(
             "UPDATE game_state SET status = 'running', selected_track = ?, started_at = ? WHERE id = 1",
             (track_id, started_at),
